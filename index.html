@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FragForm · Статистика CS2</title>
+<meta name="description" content="Сравните свои результаты в CS2 по картам и матчам. Импортируйте CSV или откройте сводку Steam.">
+<meta name="theme-color" content="#141c1c">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="preview.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FragForm · Форма игрока CS2">
+<meta property="og:description" content="Разбор результатов по картам и матчам на вашем компьютере.">
+<meta property="og:image" content="preview.png">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><b><img src="icon.svg" width="36" height="36" alt="">FRAGFORM</b>
+<nav><button id="demo">Демо</button><button id="file"><span aria-hidden="true">↑</span> Импорт CSV</button></nav></div></header>
+<main>
+<div class="intro"><div><small>Counter-Strike 2</small><h1>Форма игрока</h1></div>
+<form><input required aria-label="SteamID64 или URL профиля" maxlength="256" placeholder="SteamID64 или ссылка на профиль"><button id="fetch">Загрузить</button></form></div>
+<input id="csv" type="file" accept=".csv" hidden>
+<div id="notice" role="alert"></div>
+<div class="row"><h2 id="source"></h2><div class="filters"><select id="map" aria-label="Карта"><option value="">Все карты</option></select><select id="period" aria-label="Период"><option value="0">Все матчи</option><option value="5">Последние 5</option><option value="10">Последние 10</option></select></div></div>
+<section id="board">
+<div id="mark"><small>Индекс FragForm</small><strong id="rating"></strong><span id="change"></span></div>
+<div id="plot"></div>
+</section>
+<div id="metrics"></div>
+<article id="maps"><div class="row"><h2>По картам</h2><span>За выбранный период</span></div><div id="summary"></div></article>
+<article><div class="row"><h2 id="caption"></h2><a href="example.csv" download>Образец CSV ↓</a></div><div id="list"></div></article>
+<details><summary>Как читать статистику</summary>
+<p>Индекс равен 100 × K/D с округлением до целого. При 18 убийствах и 15 смертях он равен 120. Если смертей нет, индекс не определён. Эта шкала не отражает ранг Premier или FACEIT.</p>
+<p>Steam возвращает накопленные счётчики игры 730, иногда с учётом CS:GO. История матчей через этот запрос недоступна. Для загрузки профиля понадобится ключ Steam Web API. Приложение читает его из файла <code>%LOCALAPPDATA%\FragForm\steam.key</code> или из переменной окружения <code>STEAM_WEB_API_KEY</code>.</p>
+<p>Для графика импортируйте CSV одного игрока по образцу. Укажите число убийств в голову в hs, урон в damage и исход W, L или D. Выберите карту и период. Изменение формы показывает разницу индексов за последние пять матчей и предыдущие пять.</p>
+</details>
+<footer>FragForm · Независимый проект. Файлы с матчами обрабатываются в браузере.</footer>
+</main>
+</body></html>

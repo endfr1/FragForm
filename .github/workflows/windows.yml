@@ -1,0 +1,43 @@
+name: Windows release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: pwsh
+        run: |
+          ./build.ps1 -Python python
+          $p = Start-Process -Wait -PassThru -FilePath (Resolve-Path dist/FragForm.exe) -ArgumentList '--self-test'
+          if ($p.ExitCode) { throw 'Desktop test failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows
+          path: |
+            dist/FragForm.exe
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum *.exe > SHA256SUMS.txt
+          gh release create v1.1.0 *.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FragForm 1.1.0 · Windows x64" --notes "Откройте FragForm.exe для просмотра матчей CS2. Python не нужен. Для данных Steam нужен собственный ключ, для CSV он не требуется. Файлы без цифровой подписи."

@@ -1,0 +1,11 @@
+__pycache__/
+.env
+node_modules/
+*.csv
+!example.csv
+.pack/
+dist/
+build/
+*.spec
+*.key
+*.log

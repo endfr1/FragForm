@@ -1,0 +1,35 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const py=process.env.PYTHON||'python';
+const proc=require('node:child_process').spawn(py,['-B','app.py'],{stdio:['ignore','pipe','inherit'],env:{...process.env,NO_BROWSER:'1',STEAM_WEB_API_KEY:'',LOCALAPPDATA:''}});
+(async()=>{let b;try{
+ const url=await new Promise((resolve,reject)=>{proc.stdout.once('data',data=>resolve(data.toString().trim()));proc.once('exit',()=>reject(Error('Server stopped'))) });
+ b=await chromium.launch({channel:'chrome'});
+ for(const width of [1200,390,320]){
+ const p=await b.newPage({viewport:{width,height:630},reducedMotion:width<600?'reduce':'no-preference'});
+ p.setDefaultTimeout(4500);
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(url);
+ await p.locator('svg').waitFor();
+ await p.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished)));
+ if(width===1200)await p.screenshot({path:"preview.png"});
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await p.selectOption('#period','5');assert.equal(await p.locator('#list .item').count(),6);
+ await p.selectOption('#map','mirage');assert.equal(await p.locator('#list .item').count(),4);
+ await p.selectOption('#map','');
+ await p.setInputFiles('#csv','example.csv');
+ await p.waitForFunction(()=>document.querySelector('#source').textContent.includes('CSV'));
+ assert.equal(await p.locator('#rating').textContent(),'122');
+ assert.equal(await p.locator('#summary .maprow').count(),4);
+ assert.equal(await p.locator('#metrics b').first().innerText(),'1.22');
+ assert.equal(await p.locator('#summary .maprow').nth(1).locator('span').nth(3).innerText(),'0.89');
+ await p.fill('form input','76561198000000000');await p.click('#fetch');
+ await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('STEAM_WEB_API_KEY'));
+ await p.route('**/steam',r=>r.fulfill({json:{id:'76561198000000000',kills:120,deaths:100,hs:48,wins:5,matches:10,damage:1564,rounds:20,weapons:{ak47:50,awp:20}}}));
+ await p.click('#fetch');await p.locator('.weapons').first().waitFor();
+ assert.equal(await p.locator('#rating').textContent(),'120');
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await p.click('#demo');assert.equal(await p.locator('#list .item').count(),13);
+ assert.deepEqual(errors,[]);console.log(width,'OK');
+ }
+ }finally{if(b)await b.close();proc.kill()}})();
