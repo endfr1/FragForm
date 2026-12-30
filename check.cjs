@@ -23,13 +23,18 @@ const proc=require('node:child_process').spawn(py,['-B','app.py'],{stdio:['ignor
  assert.equal(await p.locator('#summary .maprow').count(),4);
  assert.equal(await p.locator('#metrics b').first().innerText(),'1.22');
  assert.equal(await p.locator('#summary .maprow').nth(1).locator('span').nth(3).innerText(),'0.89');
+ await p.route('**/sync',r=>r.fulfill({json:{id:'76561198000000000',feeds:{
+ steam:{rows:[{date:'2025-11-02',mode:'Premier',map:'Dust II',score:'6:13',kills:8,assists:2,deaths:16,result:'L',hsPercent:25}]},
+ demos:{rows:[]},faceit:{rating:1500,level:7,rows:[]},leetify:{rows:[]}}}}));
  await p.fill('form input','76561198000000000');await p.click('#fetch');
- await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('STEAM_WEB_API_KEY'));
- await p.route('**/steam',r=>r.fulfill({json:{id:'76561198000000000',kills:120,deaths:100,hs:48,wins:5,matches:10,damage:1564,rounds:20,weapons:{ak47:50,awp:20}}}));
- await p.click('#fetch');await p.locator('.weapons').first().waitFor();
- assert.equal(await p.locator('#rating').textContent(),'120');
+ await p.locator('#providers button').first().waitFor();
+ assert.equal(await p.locator('#rating').textContent(),'50');
+ assert.equal(await p.locator('#metrics b').last().innerText(),'—');
+ assert((await p.locator('#ranks').innerText()).includes('500'));
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- await p.click('#demo');assert.equal(await p.locator('#list .item').count(),13);
+ await p.locator('[data-key=demos]').click();assert(!await p.locator('#board').isVisible());
+ await p.locator('[data-key=steam]').click();assert(await p.locator('#board').isVisible());
+  await p.click('#demo');assert.equal(await p.locator('#list .item').count(),13);
  assert.deepEqual(errors,[]);console.log(width,'OK');
  }
  }finally{if(b)await b.close();proc.kill()}})();

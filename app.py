@@ -1,3 +1,6 @@
+if __name__ == '__main__':
+    import multiprocessing
+    multiprocessing.freeze_support()
 """Local, read-only Steam proxy. No dependencies outside Python 3.10+."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,9 +11,10 @@ import json
 import os
 import re
 import webbrowser
+import history
 
 ROOT = Path(__file__).resolve().parent
-FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+FILES = {"/leetify.png": ("leetify.png", "image/png"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
          "/style.css": ("style.css", "text/css"), "/icon.svg": ("icon.svg", "image/svg+xml"),
          "/preview.png": ("preview.png", "image/png"), "/example.csv": ("example.csv", "text/csv")}
 
@@ -104,19 +108,32 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("Host") == host and self.headers.get("Origin", f"http://{host}") == f"http://{host}"
 
     def do_GET(self):
+        if self.valid() and self.path == "/profile":
+            return self.reply(200, {"id": history.profile()})
         if not self.valid() or self.path not in FILES:
             return self.reply(404, {})
         file, mime = FILES[self.path]
         self.reply(200, (ROOT / file).read_bytes(), mime)
 
     def do_POST(self):
-        if not self.valid() or self.path != "/steam" or self.headers.get("Content-Type") != "application/json":
+        if not self.valid() or self.path not in ("/steam", "/sync", "/history") or self.headers.get("Content-Type") != "application/json":
             return self.reply(403, {})
         try:
             length = int(self.headers.get("Content-Length", 0))
-            if not 1 <= length <= 1024:
+            if not 1 <= length <= (500000 if self.path == "/history" else 1024):
                 return self.reply(413, {})
-            account = json.loads(self.rfile.read(length))["profile"]
+            body = json.loads(self.rfile.read(length))
+            account = body["profile"]
+            if self.path == "/sync":
+                sid = resolve(account)
+                result = history.sync(sid)
+                history.save("player.json",sid)
+                return self.reply(200,result)
+            if self.path == "/history":
+                if (account != history.profile() or self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}"
+                        or resolve(body['owner']) != account):
+                    return self.reply(403,{})
+                return self.reply(200,{"count":history.import_rows(account,body["entries"])})
             self.reply(200, fetch(account))
         except HTTPError as error:
             msg = "Проверьте ключ Steam и доступ к статистике профиля." if error.code == 403 else "Steam не вернул данные. Проверьте профиль или попробуйте позже."

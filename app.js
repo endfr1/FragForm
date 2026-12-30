@@ -6,7 +6,29 @@ const ratio=(a,b)=>a!=null&&b?a/b:null;
 const pct=(a,b)=>ratio(a,b)==null?dash:Math.round(a*100/b)+'%';
 const kd=x=>x.deaths?(x.kills/x.deaths).toFixed(2):dash;
 const index=x=>x.deaths?Math.round(x.kills*100/x.deaths):null;
-const sum=(rows,k)=>rows.reduce((s,m)=>s+m[k],0);
+const sum=(rows,k)=>rows.some(m=>m[k]==null)?null:rows.reduce((s,m)=>s+m[k],0);
+function damage(rows){
+ let total=0,n=0;
+ for(const m of rows){
+   if(!m.rounds)continue;
+   if(m.damage!=null)total+=m.damage;
+   else if(m.adr!=null)total+=m.adr*m.rounds;
+   else continue;
+   n+=m.rounds;
+ }
+ return n?String(Math.round(total/n)):dash
+}
+function headshots(items){
+ if(items.every(m=>m.hs!=null))return pct(sum(items,'hs'),sum(items,'kills'));
+ let weight=0,kills=0;
+ for(const m of items){
+   if(m.hs==null&&m.hsPercent==null)continue;
+   weight+=m.hs==null?m.hsPercent*m.kills:m.hs*100;kills+=m.kills;
+ }
+ return kills?'≈'+Math.round(weight/kills)+'%':dash;
+}
+function wins(items){return pct(items.filter(m=>m.result==='W').length,items.filter(m=>m.result!=='?').length)}
+
 const overall=rows=>Object.fromEntries(['kills','deaths','rounds','hs','damage'].map(k=>[k,sum(rows,k)]));
 const node=(tag,txt,cls='')=>{
  const n=document.createElement(tag);n.textContent=txt;n.className=cls;return n;
@@ -17,11 +39,11 @@ const example=[12,18,16,23,17,11,21,19,25,18,22,24].map((kills,i)=>({
  rounds:22,damage:kills*91+105,result:kills>17?'W':'L'
 }));
 let rows=[],source='',request=0;
-function metrics(x){
+function metrics(x,items){
  $('rating').textContent=number(index(x));
  const cells=[['K/D',kd(x)],['Убийства / смерти',number(x.kills)+' / '+number(x.deaths)],
- ['В голову',pct(x.hs,x.kills)],['Победы',pct(x.wins,x.matches)],
- ['Урон за раунд',ratio(x.damage,x.rounds)==null?dash:number(Math.round(x.damage/x.rounds))]];
+ ['В голову',headshots(items)],['Победы',wins(items)],
+ ['Урон за раунд',damage(items)]];
  $('metrics').replaceChildren(...cells.map(([label,value])=>{
  const m=node('div',label,'metric');m.append(node('b',value));return m;
  }));
@@ -72,12 +94,16 @@ function chart(items){
  plot.replaceChildren(start,svg,dates);
 }
 function render(){
- const map=$('map').value;
- const items=rows.filter(row=>!map||row.map.trim().toLowerCase()===map).slice(-Number($('period').value)),n=items.length;
+ const map=$('map').value,mode=$('mode').value;
+ const items=rows.filter(row=>(!mode||row.mode===mode)&&(!map||row.map.trim().toLowerCase()===map)).slice(-Number($('period').value)),n=items.length;
  $('source').textContent=source+' · '+n;
- $('period').hidden=false;$('map').hidden=false;
+ $('period').hidden=false;$('map').hidden=false;$('mode').hidden=$('mode').options.length<3;
  const x=overall(items);x.matches=n;x.wins=items.filter(m=>m.result==='W').length;
- metrics(x);chart(items);
+ metrics(x,items);chart(items);
+ const totals=new Map();
+ for(const m of items)for(const [name,n] of Object.entries(m.weapons||{}))totals.set(name,(totals.get(name)||0)+n);
+ $('weapons').replaceChildren(...[...totals].sort((a,b)=>b[1]-a[1]).map(([name,n])=>node('span',name.toUpperCase()+' · '+n)));
+ 
  $('maps').hidden=false;
  const groups=new Map();
  for(const row of items){
@@ -94,7 +120,7 @@ function render(){
  group(['Карта','Игры','Победы','K/D','Урон / раунд']);
  for(const matches of [...groups.values()].sort((a,b)=>b.length-a.length)){
  const x=overall(matches);
- group([matches[0].map,matches.length,pct(matches.filter(m=>m.result==='W').length,matches.length),kd(x),Math.round(x.damage/x.rounds)]);
+ group([matches[0].map,matches.length,wins(matches),kd(x),damage(matches)]);
  }
  const a=index(overall(items.slice(-5))),b=index(overall(items.slice(-10,-5)));
  $('change').textContent=n>=10&&a!=null&&b!=null?((a>b?'+':'')+(a-b)+' очк. за последние 5 игр'):'Для сравнения нужно 10 матчей';
@@ -104,9 +130,9 @@ function render(){
  const item=node('div','','item');
  cols.forEach((v,i)=>item.append(node('span',v,i===0?cls:'')));list.append(item);
  }
- line(['Исход','Карта','Дата','У / С','В голову','Индекс']);
+ line(['Исход','Карта / режим','Дата UTC','У / С / П','В голову','Индекс']);
  for(const m of items.slice().reverse()){
- line([{W:'Победа',L:'Поражение',D:'Ничья'}[m.result],m.map,m.date,m.kills+' / '+m.deaths,pct(m.hs,m.kills),number(index(m))],m.result==='W'?'win':m.result==='L'?'loss':'');
+ line([{W:'Победа',L:'Поражение',D:'Ничья','?':'—'}[m.result]+(m.score?' '+m.score:''),m.map+(m.mode?' · '+m.mode:'')+(m.mapRank?' · ранг '+m.mapRank:'')+(m.rating?' · '+m.rating:''),m.date+(m.dateSource==='file'?'*':''),m.kills+' / '+m.deaths+' / '+number(m.assists),m.hsPercent!=null?m.hsPercent+'%':pct(m.hs,m.kills),number(index(m))],m.result==='W'?'win':m.result==='L'?'loss':'');
  }
 }
 function parseCSV(text){
@@ -122,32 +148,25 @@ function parseCSV(text){
  }).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function reset(){
- $('notice').textContent='';$('fetch').textContent='Загрузить';return ++request;
+ $('notice').textContent='';$('fetch').textContent='Синхронизировать';return ++request;
 }
-function show(matches,label){
+function show(matches,label,live=false){
+ $('live').hidden=!live;
+ for(const id of ['board','metrics','caption','weapons'])$(id).hidden=false;
+ 
  reset();rows=matches;source=label;$('period').value='0';
  $('map').replaceChildren(new Option('Все карты',''));
- const maps=new Map(matches.map(m=>[m.map.trim().toLowerCase(),m.map.trim()]));
- for(const [key,label] of maps)$('map').add(new Option(label,key));
+ $('mode').replaceChildren(new Option('Все режимы',''));
+ for(const mode of new Set(matches.map(m=>m.mode).filter(Boolean)))$('mode').add(new Option(mode,mode));
+ populateMaps();
  render();
 }
-function account(data){
- $('source').textContent='Steam · '+data.id;
- $('map').hidden=true;$('period').hidden=true;$('maps').hidden=true;$('change').textContent='Все доступные данные';
- metrics(data);
- $('plot').replaceChildren(node('div','Матчей: '+number(data.matches)+' · Раундов: '+number(data.rounds)+' · MVP: '+number(data.mvp)),
- node('p','Часов в игре · '+number(data.seconds==null?null:Math.floor(data.seconds/3600))+'   /   Точность · '+pct(data.hits,data.shots)),
- node('p','Установок бомбы · '+number(data.plants)+'   /   Обезвреживаний · '+number(data.defuses)),
- node('p','Steam может учитывать игры из CS:GO. Для графика формы импортируйте матчи из CSV. Прочерк означает, что данных нет.'));
- $('caption').textContent='Убийства по оружию';
- const list=$('list');list.replaceChildren();
- for(const [name,total] of Object.entries(data.weapons).sort((a,b)=>b[1]-a[1])){
- const row=node('div',name.toUpperCase(),'weapons'),bar=node('progress','');
- bar.max=Math.max(1,...Object.values(data.weapons));bar.value=total;bar.setAttribute('aria-label',name);
- row.append(bar,node('b',number(total)));list.append(row);
- }
- if(!list.childElementCount)list.textContent='Steam не передал счётчики оружия.';
+function populateMaps(){
+ $('map').replaceChildren(new Option('Все карты',''));
+ const maps=new Map(rows.filter(m=>!$('mode').value||m.mode===$('mode').value).map(m=>[m.map.trim().toLowerCase(),m.map.trim()]));
+ for(const [key,label] of maps)$('map').add(new Option(label,key));
 }
+$('mode').onchange=()=>{populateMaps();render()};
 $('period').onchange=render;
 $('map').onchange=render;
 $('demo').onclick=()=>show(example,'Демо · Матчи');
@@ -160,14 +179,73 @@ $('csv').onchange=async()=>{
  const values=parseCSV(await file.text());if(token===request)show(values,'CSV · Матчи');
  }catch(e){if(token===request)$('notice').textContent=e.message}
 };
-document.querySelector('form').onsubmit=async e=>{
- e.preventDefault();const token=reset();$('fetch').textContent='Запрос…';
+let selected='steam',active=null;
+const names={steam:'Steam',demos:'Демозаписи',faceit:'FACEIT',leetify:'Leetify'};
+function provider(key,keep=false){
+ const feed=active.feeds[key];
+ selected=key;
+ const prevMap=$('map').value,prevPeriod=$('period').value,prevMode=$('mode').value;
+ for(const btn of $('providers').children)btn.setAttribute('aria-pressed',String(btn.dataset.key===key));
+ $('linked').hidden=key!=='leetify'||!feed.profile_url;
+ $('leetProfile').href='https://leetify.com/public/profile/'+active.id;
+ const ranks=$('ranks');ranks.replaceChildren();
+ const face=active.feeds.faceit,leet=active.feeds.leetify,dm=active.feeds.demos;
+ for(const [title,value] of [['FACEIT Elo',number(face.rating)],['Уровень FACEIT',number(face.level)],
+   [leet.rating?'Premier · Leetify':'Premier · последняя демо',number(leet.rating||dm.rating)]]){
+   const part=node('span',title+' ');part.append(node('b',value));ranks.append(part)
+ }
+ if(leet.rating&&key!=='leetify')$('linked').hidden=false;
+ if(!feed.rows.length){
+    for(const id of ['board','metrics','maps','caption','map','period','mode','weapons'])$(id).hidden=true;
+    $('source').textContent=names[key]+' · Нет матчей';
+    $('list').replaceChildren(node('p',feed.status||feed.warning||({
+      demos:'Загрузите повтор в CS2, затем нажмите «Синхронизировать».',
+      steam:'Для импорта из истории Steam подключите расширение FragForm в Chrome.'
+    }[key]||'Нет доступных матчей CS2.')));
+    return;
+ }
+ show(feed.rows,names[key],true);
+ if(keep){
+   if([...$('mode').options].some(o=>o.value===prevMode))$('mode').value=prevMode;
+   populateMaps();
+   $('period').value=prevPeriod;
+   if([...$('map').options].some(o=>o.value===prevMap))$('map').value=prevMap;
+   render();
+ }
+}
+function populate(data,keep){
+ active=data;
+ document.querySelector('form input').value=data.id;
+ $('live').hidden=false;
+ $('feedInfo').replaceChildren();$('providers').replaceChildren();
+ for(const [key,feed] of Object.entries(data.feeds)){
+   const button=node('button',names[key]+' · '+feed.rows.length);
+   button.dataset.key=key;
+   button.onclick=()=>provider(key);
+   $('providers').append(button);
+   $('feedInfo').append(node('p',names[key]+' · '+(feed.warning||feed.status||('Матчей: '+feed.rows.length))));
+ }
+ $('syncTime').textContent='Проверено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+ provider(keep?selected:Object.keys(data.feeds).find(k=>data.feeds[k].rows.length)||'steam',keep);
+}
+async function refresh(profile,keep=false){
+ const token=reset();$('fetch').textContent='Запрос…';
  try{
- const r=await fetch('/steam',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:e.target.querySelector('input').value})});
+ const r=await fetch('/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile})});
  const data=await r.json();if(token!==request)return;
  if(!r.ok){$('notice').textContent=data.error||'Проверьте ссылку и повторите запрос.';return}
- account(data);
- }catch{if(token===request)$('notice').textContent='Запустите python app.py и откройте адрес из терминала.'}
- finally{if(token===request)$('fetch').textContent='Загрузить'}
+ populate(data,keep&&active?.id===data.id);
+ }catch{if(token===request)$('notice').textContent='Не удалось связаться с FragForm. Оставьте окно приложения открытым.'}
+ finally{if(token===request)$('fetch').textContent='Синхронизировать'}
+}
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault();refresh(e.target.querySelector('input').value,true);
 };
-$('demo').click();
+setInterval(()=>{if(active&&!$('live').hidden&&document.querySelector('form input').value===active.id)refresh(active.id,true)},900000);
+window.addEventListener('fragform-ready',()=>{if(active&&!$('live').hidden)refresh(active.id,true)});
+for(const id of ['board','maps','metrics','weapons'])$(id).hidden=true;
+fetch('/profile').then(r=>r.json()).then(p=>{
+ if(request)return;
+ if(p.id){document.querySelector('form input').value=p.id;refresh(p.id)}
+ else $('demo').click();
+}).catch(()=>{if(!request)$('demo').click()});

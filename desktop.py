@@ -1,3 +1,6 @@
+if __name__ == '__main__':
+    import multiprocessing
+    multiprocessing.freeze_support()
 """Window kept alive for the lifetime of the local server."""
 import tkinter as tk
 from threading import Thread
@@ -13,7 +16,7 @@ def main():
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         window = tk.Tk()
-        window.title("FragForm")
+        window.title("FragForm 2.0")
         window.iconbitmap(str(ROOT / "FragForm.ico"))
         window.configure(bg="#141c1c", padx=28, pady=24)
         window.resizable(False, False)
@@ -31,10 +34,11 @@ def main():
         if "--self-test" in sys.argv:
             window.withdraw()
             client = build_opener(ProxyHandler({}))
-            for path in ("", "app.js", "style.css", "example.csv", "icon.svg", "preview.png"):
+            for path in ("", "app.js", "style.css", "example.csv", "icon.svg", "preview.png", "leetify.png", "profile"):
                 with client.open(url + path, timeout=4) as result:
                     if result.status != 200 or not result.read():
                         raise RuntimeError("Missing file " + path)
+            from demoparser2 import DemoParser
             window.after(150, window.destroy)
         else:
             window.after(150, lambda: webbrowser.open(url))

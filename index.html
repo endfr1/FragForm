@@ -21,22 +21,33 @@
 <nav><button id="demo">Демо</button><button id="file"><span aria-hidden="true">↑</span> Импорт CSV</button></nav></div></header>
 <main>
 <div class="intro"><div><small>Counter-Strike 2</small><h1>Форма игрока</h1></div>
-<form><input required aria-label="SteamID64 или URL профиля" maxlength="256" placeholder="SteamID64 или ссылка на профиль"><button id="fetch">Загрузить</button></form></div>
+<form><input required aria-label="SteamID64 или URL профиля" maxlength="256" placeholder="SteamID64 или ссылка на профиль"><button id="fetch">Синхронизировать</button></form></div>
 <input id="csv" type="file" accept=".csv" hidden>
 <div id="notice" role="alert"></div>
-<div class="row"><h2 id="source"></h2><div class="filters"><select id="map" aria-label="Карта"><option value="">Все карты</option></select><select id="period" aria-label="Период"><option value="0">Все матчи</option><option value="5">Последние 5</option><option value="10">Последние 10</option></select></div></div>
+<section id="live" hidden>
+<div class="row"><div id="providers"></div><span id="syncTime" role="status"></span></div>
+<div id="ranks"></div>
+<div id="linked" hidden><a href="https://leetify.com/" target="_blank" rel="noopener"><img width="135" height="56" src="leetify.png" alt="Data Provided by Leetify"></a> <a id="leetProfile" target="_blank" rel="noopener">View on Leetify</a></div>
+<details><summary>Синхронизация и источники</summary>
+<div id="feedInfo"></div>
+<p>В открытой вкладке FragForm проверяет новые матчи каждые 15 минут. Статистика разных источников показана отдельно, чтобы не считать одну игру дважды. Накопительные счётчики CS:GO исключены.</p>
+<p>Матчи Valve доступны в <a target="_blank" rel="noopener" href="https://steamcommunity.com/my/gcpd/730/?tab=matchhistorypremier">Steam</a>. Для обновления истории в Chrome подключите расширение FragForm. Загруженные через CS2 демозаписи читаются на этом ПК автоматически.</p>
+<p>Сохраните ключи <a href="https://developers.faceit.com/" target="_blank" rel="noopener">FACEIT</a> и <a href="https://leetify.com/app/developer" target="_blank" rel="noopener">Leetify</a> в папке <code>%LOCALAPPDATA%\FragForm</code> в файлах <code>faceit.key</code> и <code>leetify.key</code>. Каждый источник работает независимо.</p>
+</details>
+</section>
+<div class="row"><h2 id="source"></h2><div class="filters"><select id="mode" aria-label="Режим" hidden></select><select id="map" aria-label="Карта"><option value="">Все карты</option></select><select id="period" aria-label="Период"><option value="0">Все матчи</option><option value="5">Последние 5</option><option value="10">Последние 10</option></select></div></div>
 <section id="board">
 <div id="mark"><small>Индекс FragForm</small><strong id="rating"></strong><span id="change"></span></div>
 <div id="plot"></div>
 </section>
-<div id="metrics"></div>
+<div id="metrics"></div><div id="weapons"></div>
 <article id="maps"><div class="row"><h2>По картам</h2><span>За выбранный период</span></div><div id="summary"></div></article>
 <article><div class="row"><h2 id="caption"></h2><a href="example.csv" download>Образец CSV ↓</a></div><div id="list"></div></article>
 <details><summary>Как читать статистику</summary>
 <p>Индекс равен 100 × K/D с округлением до целого. При 18 убийствах и 15 смертях он равен 120. Если смертей нет, индекс не определён. Эта шкала не отражает ранг Premier или FACEIT.</p>
-<p>Steam возвращает накопленные счётчики игры 730, иногда с учётом CS:GO. История матчей через этот запрос недоступна. Для загрузки профиля понадобится ключ Steam Web API. Приложение читает его из файла <code>%LOCALAPPDATA%\FragForm\steam.key</code> или из переменной окружения <code>STEAM_WEB_API_KEY</code>.</p>
-<p>Для графика импортируйте CSV одного игрока по образцу. Укажите число убийств в голову в hs, урон в damage и исход W, L или D. Выберите карту и период. Изменение формы показывает разницу индексов за последние пять матчей и предыдущие пять.</p>
+<p>Введите SteamID64 или ссылку на профиль. Для преобразования короткой ссылки в SteamID нужен ключ Steam Web API. Приложение читает его из файла <code>%LOCALAPPDATA%\FragForm\steam.key</code> или из переменной окружения <code>STEAM_WEB_API_KEY</code>.</p>
+<p>Импорт CSV остаётся дополнительным вариантом. Укажите число убийств в голову в hs, урон в damage и исход W, L или D. Выберите карту и период. Звёздочкой отмечена дата файла, если в записи нет времени матча. Прочерк означает, что источник не передал данные. Изменение формы показывает разницу индексов за последние пять матчей и предыдущие пять.</p>
 </details>
-<footer>FragForm · Независимый проект. Файлы с матчами обрабатываются в браузере.</footer>
+<footer>FragForm · Независимый проект. Архив матчей хранится на этом компьютере.</footer>
 </main>
 </body></html>

@@ -95,3 +95,22 @@ svg{height:136px}
 }
 @media(max-width:370px){.bar{height:auto;flex-wrap:wrap;padding:10px 0}nav button{font-size:13px;padding:9px 6px}.bar b{font-size:16px}#file span{display:none}.bar img{width:23px;height:23px}}
 @media(prefers-reduced-motion:reduce){*{transition:none}}
+
+[hidden]{display:none!important}
+#live{margin-bottom:24px}
+#live details{margin:8px 0 16px}
+#providers,#ranks,#weapons{display:flex;gap:8px;flex-wrap:wrap}
+#providers button{padding:9px 12px}
+#providers button[aria-pressed=true]{background:var(--ink);color:var(--accent)}
+#ranks{gap:12px 24px;font-size:14px;color:var(--sub)}
+#ranks b{font:700 17px var(--mono);color:var(--ink)}
+#weapons:not(:empty){margin:0 0 22px}
+#weapons span{font:700 14px var(--mono);padding:6px 10px;background:#dfe6dc}
+#syncTime{font-size:14px;color:var(--sub)}
+#linked img{vertical-align:middle}
+#feedInfo{border-left:3px solid #617670;padding-left:12px}
+#feedInfo p{margin:6px 0}
+form{width:min(560px,100%)}
+@media(max-width:560px){form{display:grid;grid-template-columns:1fr;width:100%}input{width:100%}#providers button{font-size:14px}}
+
+.filters{flex-wrap:wrap} @media(max-width:560px){.filters select{flex:1 1 120px}}

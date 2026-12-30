@@ -19,6 +19,7 @@ jobs:
       - shell: pwsh
         run: |
           ./build.ps1 -Python python
+          Compress-Archive -Path extension/* -DestinationPath dist/FragForm-Steam.zip
           $p = Start-Process -Wait -PassThru -FilePath (Resolve-Path dist/FragForm.exe) -ArgumentList '--self-test'
           if ($p.ExitCode) { throw 'Desktop test failed' }
       - uses: actions/upload-artifact@v4
@@ -26,6 +27,7 @@ jobs:
           name: Windows
           path: |
             dist/FragForm.exe
+            dist/FragForm-Steam.zip
           if-no-files-found: error
   release:
     needs: build
@@ -39,5 +41,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum *.exe > SHA256SUMS.txt
-          gh release create v1.1.0 *.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FragForm 1.1.0 · Windows x64" --notes "Откройте FragForm.exe для просмотра матчей CS2. Python не нужен. Для данных Steam нужен собственный ключ, для CSV он не требуется. Файлы без цифровой подписи."
+          sha256sum *.exe *.zip > SHA256SUMS.txt
+          gh release create v2.0.0 *.exe *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FragForm 2.0.0 · Windows x64" --notes "CS2 match history, local replay analysis and optional Steam, FACEIT and Leetify integrations. Start FragForm.exe. Chrome companion in FragForm-Steam.zip. Unsigned build."
