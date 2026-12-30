@@ -20,6 +20,13 @@ def fixture(i, **fields):
 
 @patch.dict(os.environ, {"FACEIT_API_KEY": "fixture"}, clear=True)
 class FaceitTest(unittest.TestCase):
+    def test_series_maps(self):
+        page = {"items": [fixture(2, Map="de_dust2"), fixture(2, Map="Dust II"),
+                          fixture(2, Map="de_ancient"), fixture(1, Map="cs_office")]}
+        with patch.object(faceit, "_get", side_effect=[PROFILE, page]):
+            matches = faceit.sync(SID)["rows"]
+        self.assertEqual([m["map"] for m in matches], ["Dust II", "Ancient", "Office"])
+
     def test_no_key_no_calls(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(faceit, "_get") as get:
             with self.assertRaises(FileNotFoundError):

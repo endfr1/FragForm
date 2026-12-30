@@ -214,7 +214,14 @@ function provider(key,keep=false){
  }
 }
 function populate(data,keep){
+ const pool=['steam','faceit'].flatMap(k=>data.feeds[k].rows);
+ if(pool.length&&data.feeds.faceit.rows.length&&data.feeds.steam.rows.length){
+   names.combined='Steam + FACEIT';
+   data.feeds={combined:{name:names.combined,rows:pool.sort((a,b)=>a.timestamp-b.timestamp)},...data.feeds};
+ }
  active=data;
+ $('valve').textContent=data.valve?.state && data.valve.state!=='off'
+   ? 'Valve · '+data.valve.message+' Счёт и статистика берутся из таблиц Steam и повторов.' : '';
  document.querySelector('form input').value=data.id;
  $('live').hidden=false;
  $('feedInfo').replaceChildren();$('providers').replaceChildren();

@@ -12,6 +12,7 @@ import os
 import re
 import webbrowser
 import history
+import valve
 
 ROOT = Path(__file__).resolve().parent
 FILES = {"/leetify.png": ("leetify.png", "image/png"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -127,6 +128,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/sync":
                 sid = resolve(account)
                 result = history.sync(sid)
+                result['valve'] = valve.sync(sid, history.folder(), read_key)
                 history.save("player.json",sid)
                 return self.reply(200,result)
             if self.path == "/history":

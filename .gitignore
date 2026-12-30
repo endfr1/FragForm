@@ -8,4 +8,7 @@ dist/
 build/
 *.spec
 *.key
+*.auth
+history-v2/
+demo-cache-v1/
 *.log

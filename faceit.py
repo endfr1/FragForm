@@ -54,6 +54,14 @@ def _millis(stats):
     return stamp if stamp and 1_000_000_000_000 <= stamp < 10_000_000_000_000 else None
 
 
+def arena_name(raw):
+    name = raw.strip().lower().rsplit("/", 1)[-1].removeprefix("de_").removeprefix("cs_")
+    name = name.removesuffix(".vpk").replace("_", " ").strip()
+    if name.replace(" ", "") in ("dust2", "dustii"):
+        return "Dust II"
+    return name.title()
+
+
 def _row(stats, stamp):
     if not stamp or str(stats.get("Game", "cs2")).lower() != "cs2":
         return None
@@ -84,7 +92,8 @@ def _row(stats, stamp):
     return {
         "id": match_id, "timestamp": stamp // 1000,
         "date": datetime.fromtimestamp(stamp // 1000, timezone.utc).date().isoformat(),
-        "map": arena.strip().lower().removeprefix("de_").title(),
+        "map": arena_name(arena),
+        "score": (f"{max(a,b)}:{min(a,b)}" if result == 'W' else f"{min(a,b)}:{max(a,b)}") if score else None,
         "kills": kills, "deaths": deaths, "assists": _int(stats.get("Assists")),
         "hs": hs if hs is not None and hs <= kills else None,
         "rounds": rounds, "damage": damage, "adr": adr, "result": result, "mode": "FACEIT",
