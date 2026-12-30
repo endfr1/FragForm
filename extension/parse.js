@@ -1,13 +1,15 @@
 // Isolated content script. Read only the signed-in player's visible scoreboard row.
-async function collect(mode, pages){
+async function collect(mode, pages, known=''){
  const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
  const main=location.pathname.match(/^\/(id|profiles)\/([^/]+)\/gcpd\/730\/?$/);
  if(location.origin!=='https://steamcommunity.com'||!main)throw Error('Open Steam');
  const profile='/'+main[1]+'/'+main[2];
  const path=a=>new URL(a.href).pathname.replace(/\/$/,'');
  const result=new Map();
- function scan(){
-  for(const link of document.querySelectorAll('tr a[href]')){
+ let complete=false, stalled=false;
+ function scan(links){
+  for(const link of links){
+   if(!link.isConnected)continue;
    if(path(link)!==profile)continue;
    const row=link.closest('tr');
    const table=row.closest('table');
@@ -20,7 +22,7 @@ async function collect(mode, pages){
    const stamp=meta.findIndex(t=>/20\d\d-\d\d-\d\d \d\d:\d\d:\d\d GMT/.test(t));
    if(stamp<1)continue;
    const date=meta[stamp].match(/20\d\d-\d\d-\d\d \d\d:\d\d:\d\d/)[0];
-   if(date<'2023-09-28')continue;
+   if(date<'2023-09-28'){complete=true;continue}
    const map=meta[stamp-1].replace(/^(Premier|Ranked Competitive|Competitive|Wingman)\s*[:·-]?\s*/i,'').trim();
    const cols=[...row.cells].map(c=>c.innerText.trim());
    const h=cols.find(c=>/^\d+%$/.test(c));
@@ -30,20 +32,56 @@ async function collect(mode, pages){
    const score=scoreRow.innerText.trim().split(/\s*:\s*/).map(Number);
    if(row.rowIndex>scoreRow.rowIndex)score.reverse();
    result.set(date,[date,mode,map,...nums.map(Number),h?parseInt(h):null,...score]);
+   if(date===known)complete=true;
   }
  }
- scan();
- for(let i=0;i<pages;i++){
-  const btn=document.getElementById('load_more_clickable');
-  if(!btn||!btn.getClientRects().length)break;
-  const before=document.body.innerText;
-  btn.click();
-  for(let j=0;j<20;j++){
+ scan(document.querySelectorAll('tr a[href]'));
+ const button=()=>document.getElementById('load_more_clickable');
+ const ready=()=>button()?.getClientRects().length&&!button().disabled;
+ const links=new Set(), dates=new Set();
+ // Steam appends scoreboards or just a date marker for an empty period.
+ // Process changed rows only, even when several hundred matches are loaded.
+ const observer=new MutationObserver(records=>{
+  for(const record of records){
+   for(const node of record.type==='characterData'?[record.target]:record.addedNodes){
+    if(node.nodeType===1){
+     if(node.matches('tr a[href]'))links.add(node);
+     for(const a of node.querySelectorAll('tr a[href]'))links.add(a);
+    }
+    for(const day of node.textContent.match(/20\d\d-\d\d-\d\d/g)||[])dates.add(day);
+   }
+   const row=record.target.closest?.('tr')||record.target.parentElement?.closest('tr');
+   if(row)for(const a of row.querySelectorAll('a[href]'))links.add(a);
+  }
+ });
+ observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+ try{
+  let unchanged=0;
+  for(let i=0;i<pages&&!complete;i++){
+   if(!ready()){
+    for(let j=0;j<6&&!ready();j++)await sleep(500);
+    scan(links);
+    links.clear();
+    if(complete)break;
+    if(!ready()){complete=result.size>0&&!button()?.disabled;stalled=!complete;break}
+   }
+   const before=result.size, days=dates.size;
+   button().click();
+   for(let j=0;j<20;j++){
     await sleep(500);
-    if(document.body.innerText!==before && document.getElementById('load_more_clickable')?.getClientRects().length)break;
+    if(ready()&&(links.size||dates.size>days))break;
+    if(!button()&&j>=3&&(links.size||dates.size>days))break;
+   }
+   scan(links);
+   links.clear();
+   if(!ready()){
+    complete=complete||(!button()?.disabled&&result.size>0&&(result.size>before||dates.size>days||!button()));
+    stalled=!complete;
+    break;
+   }
+   if(result.size>before||dates.size>days)unchanged=0;
+   else if(++unchanged>=2||i===pages-1){stalled=!complete;break}
   }
-  scan();
-  if(document.body.innerText===before)break;
- }
- return {entries:[...result.values()],profile:location.origin+profile};
+ }finally{observer.disconnect()}
+ return {entries:[...result.values()],profile:location.origin+profile,complete,stalled};
 }

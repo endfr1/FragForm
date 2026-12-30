@@ -42,4 +42,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum *.exe *.zip > SHA256SUMS.txt
-          gh release create v2.1.0 *.exe *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FragForm 2.1.0 · Windows x64" --notes "Valve share-code tracking and combined Steam + FACEIT map breakdowns. Start FragForm.exe. Chrome companion in FragForm-Steam.zip. Unsigned build."
+          gh release create v2.1.1 *.exe *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FragForm 2.1.1 · Windows x64" --notes "Steam companion 1.1 saves longer histories in batches and checks for new games hourly. Start FragForm.exe. Chrome companion in FragForm-Steam.zip. Unsigned build."
