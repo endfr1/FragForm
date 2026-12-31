@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "FragForm · Steam CS2",
-  "version": "1.1.0",
-  "description": "Читает собственные таблицы CS2 из Steam и добавляет их в открытую локальную вкладку FragForm.",
+  "version": "2.0.0",
+  "description": "Automatic CS2 match and team scoreboard sync with your paired local FragForm app.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -10,12 +10,24 @@
     "alarms"
   ],
   "host_permissions": [
-    "https://steamcommunity.com/*"
+    "https://steamcommunity.com/*",
+    "http://127.0.0.1/*"
   ],
   "action": {
-    "default_title": "Обновлять матчи Steam для этой вкладки FragForm"
+    "default_title": "FragForm / Pair and sync CS2"
   },
   "background": {
     "service_worker": "sync.js"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "connect.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

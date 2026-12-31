@@ -1,4 +1,4 @@
-// Isolated content script. Read only the signed-in player's visible scoreboard row.
+// Only capture scoreboards containing the signed-in player. Keep profile URLs out of the roster.
 async function collect(mode, pages, known=''){
  const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
  const main=location.pathname.match(/^\/(id|profiles)\/([^/]+)\/gcpd\/730\/?$/);
@@ -24,14 +24,32 @@ async function collect(mode, pages, known=''){
    const date=meta[stamp].match(/20\d\d-\d\d-\d\d \d\d:\d\d:\d\d/)[0];
    if(date<'2023-09-28'){complete=true;continue}
    const map=meta[stamp-1].replace(/^(Premier|Ranked Competitive|Competitive|Wingman)\s*[:·-]?\s*/i,'').trim();
-   const cols=[...row.cells].map(c=>c.innerText.trim());
-   const h=cols.find(c=>/^\d+%$/.test(c));
    const hdr=[...table.rows].map(r=>[...r.cells].map(c=>c.innerText.trim())).find(v=>v.includes('K')&&v.includes('A')&&v.includes('D'));
-   const nums=hdr?['K','A','D'].map(k=>cols[hdr.indexOf(k)+cols.length-hdr.length]):cols.slice(-6,-3);
-   if(!map||nums.length!==3||nums.some(n=>!/^\d+$/.test(n)))continue;
+   function readStats(r){
+    if(r.cells.length<7)return null;
+    const cols=[...r.cells].map(c=>c.innerText.trim());
+    const nums=hdr?['K','A','D'].map(k=>cols[hdr.indexOf(k)+cols.length-hdr.length]):cols.slice(-6,-3);
+    if(nums.length!==3||nums.some(n=>!/^\d{1,3}$/.test(n)))return null;
+    const h=cols.find(c=>/^(?:100|\d{1,2})%$/.test(c));
+    return [...nums.map(Number),h?parseInt(h,10):null];
+   }
+   const own=readStats(row);
+   if(!map||!own)continue;
    const score=scoreRow.innerText.trim().split(/\s*:\s*/).map(Number);
    if(row.rowIndex>scoreRow.rowIndex)score.reverse();
-   result.set(date,[date,mode,map,...nums.map(Number),h?parseInt(h):null,...score]);
+   const entry=[date,mode,map,...own,...score];
+   const players=[];
+   for(const r of table.rows){
+    const stats=r===row?own:readStats(r);
+    if(!stats)continue;
+    const [kills,assists,deaths,hsPercent]=stats;
+    const label=[...r.querySelectorAll('a[href]')].find(a=>a.innerText.trim()&&/^\/(?:profiles|id)\//.test(path(a)));
+    const raw=label?.innerText||r.cells[0].innerText;
+    const name=Array.from(raw.replace(/https?:\/\/\S+|\b\d{17}\b|STEAM_\d+:\d+:\d+|\[U:\d+:\d+\]/gi,'').replace(/\s+/g,' ').trim()).slice(0,64).join('')||'—';
+    players.push({name,team:r.rowIndex<scoreRow.rowIndex?1:2,kills,assists,deaths,adr:null,hsPercent,rating:null,ratingLabel:null});
+   }
+   if(players.length)entry.push(players);
+   result.set(date,entry);
    if(date===known)complete=true;
   }
  }

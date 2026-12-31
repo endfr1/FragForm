@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FragForm · Статистика CS2</title>
-<meta name="description" content="Сравните свои результаты в CS2 по картам и матчам. Импортируйте CSV или откройте сводку Steam.">
-<meta name="theme-color" content="#141c1c">
+<meta name="description" content="Сравните результаты CS2 по картам и матчам Steam и FACEIT.">
+<meta name="theme-color" content="#101414">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="preview.png">
 <meta property="og:type" content="website">
@@ -17,38 +17,48 @@
 <script src="app.js" defer></script>
 </head>
 <body>
-<header><div class="bar"><b><img src="icon.svg" width="36" height="36" alt="">FRAGFORM</b>
-<nav><button id="demo">Демо</button><button id="file"><span aria-hidden="true">↑</span> Импорт CSV</button></nav></div></header>
+<header><div class="bar"><b><img src="icon.svg" width="32" height="32" alt="">FRAGFORM</b>
+<nav><button id="demo" data-en="Demo">Демо</button><button id="file" data-en="↑ Import CSV">↑ Импорт CSV</button>
+<button id="lang" lang="en" aria-label="Switch to English">EN</button></nav></div></header>
 <main>
-<div class="intro"><div><small>Counter-Strike 2</small><h1>Форма игрока</h1></div>
-<form><input required aria-label="SteamID64 или URL профиля" maxlength="256" placeholder="SteamID64 или ссылка на профиль"><button id="fetch">Синхронизировать</button></form></div>
+<div class="intro"><div><small>Counter-Strike 2</small><h1 data-en="Player form">Форма игрока</h1></div>
+<form><input required aria-label="SteamID64 или ссылка на профиль" maxlength="256" placeholder="SteamID64 или ссылка на профиль"><button id="fetch" data-en="Sync matches">Синхронизировать</button></form></div>
 <input id="csv" type="file" accept=".csv" hidden>
 <div id="notice" role="alert"></div>
 <section id="live" hidden>
 <div class="row"><div id="providers"></div><span id="syncTime" role="status"></span></div>
-<div id="ranks"></div>
+<div class="row"><div id="ranks"></div><div class="links">
+<a id="csProfile" target="_blank" rel="noopener">CSStats ↗</a>
+<a id="leetProfile" target="_blank" rel="noopener">Leetify ↗</a></div></div>
+<div id="linked" hidden><a href="https://leetify.com/" target="_blank" rel="noopener"><img width="135" height="56" src="leetify.png" alt="Data Provided by Leetify"></a></div>
+<details><summary data-en="Sync &amp; sources">Синхронизация и источники</summary>
 <p id="valve" role="status"></p>
-<div id="linked" hidden><a href="https://leetify.com/" target="_blank" rel="noopener"><img width="135" height="56" src="leetify.png" alt="Data Provided by Leetify"></a> <a id="leetProfile" target="_blank" rel="noopener">View on Leetify</a></div>
-<details><summary>Синхронизация и источники</summary>
 <div id="feedInfo"></div>
-<p>При открытой вкладке FragForm проверяет новые матчи каждые 15 минут. В общей сводке объединены матчи Valve и FACEIT. Повторы и Leetify показаны отдельно, чтобы не считать одну игру дважды. Накопительные счётчики CS:GO исключены.</p>
-<p>Матчи Valve доступны в <a target="_blank" rel="noopener" href="https://steamcommunity.com/my/gcpd/730/?tab=matchhistorypremier">Steam</a>. Для обновления истории в Chrome подключите расширение FragForm. Загруженные через CS2 демозаписи читаются на этом ПК автоматически.</p>
-<p>Сохраните ключи <a href="https://developers.faceit.com/" target="_blank" rel="noopener">FACEIT</a> и <a href="https://leetify.com/app/developer" target="_blank" rel="noopener">Leetify</a> в папке <code>%LOCALAPPDATA%\FragForm</code> в файлах <code>faceit.key</code> и <code>leetify.key</code>. Каждый источник работает независимо.</p>
+<p data-en="FragForm checks for new matches every 15 minutes while this tab stays open. The combined view includes Valve and FACEIT games. Demos and Leetify stay separate to avoid counting a match twice. CS:GO totals are excluded.">Пока вкладка открыта, FragForm проверяет новые матчи каждые 15 минут. Сводка объединяет игры Valve и FACEIT. Повторы и Leetify показаны отдельно, чтобы не считать один матч дважды. Итоги CS:GO исключены.</p>
+<p><a target="_blank" rel="noopener" href="https://steamcommunity.com/my/gcpd/730/?tab=matchhistorypremier" data-en="Steam history">История Steam</a> · <span data-en="Use the Chrome extension to import Steam matches. FragForm also reads CS2 demos saved on this PC.">Расширение Chrome загружает матчи Steam. FragForm также читает демозаписи CS2 на этом ПК.</span></p>
+<p><span data-en="Save each API key locally in">Храните ключи в папке</span> <code>%LOCALAPPDATA%\FragForm</code> ·
+<a href="https://developers.faceit.com/" target="_blank" rel="noopener">FACEIT</a> — <code>faceit.key</code> ·
+<a href="https://leetify.com/app/developer" target="_blank" rel="noopener">Leetify</a> — <code>leetify.key</code>.</p>
 </details>
 </section>
-<div class="row"><h2 id="source"></h2><div class="filters"><select id="mode" aria-label="Режим" hidden></select><select id="map" aria-label="Карта"><option value="">Все карты</option></select><select id="period" aria-label="Период"><option value="0">Все матчи</option><option value="5">Последние 5</option><option value="10">Последние 10</option></select></div></div>
+<div class="row toolbar"><h2 id="source" aria-live="polite"></h2><div class="filters"><select id="mode" aria-label="Режим" hidden></select><select id="map" aria-label="Карта"><option value="">Все карты</option></select><select id="period" aria-label="Период"><option value="0" data-en="All matches">Все матчи</option><option value="5" data-en="Last 5">Последние 5</option><option value="10" data-en="Last 10">Последние 10</option><option value="30" data-en="Last 30">Последние 30</option><option value="100" data-en="Last 100">Последние 100</option></select></div></div>
 <section id="board">
-<div id="mark"><small>Индекс FragForm</small><strong id="rating"></strong><span id="change"></span></div>
+<div id="mark"><small data-en="FragForm index">Индекс FragForm</small><strong id="rating"></strong><span id="change"></span></div>
 <div id="plot"></div>
 </section>
 <div id="metrics"></div><div id="weapons"></div>
-<article id="maps"><div class="row"><h2>По картам</h2><span>За выбранный период</span></div><div id="summary"></div></article>
-<article><div class="row"><h2 id="caption"></h2><a href="example.csv" download>Образец CSV ↓</a></div><div id="list"></div></article>
-<details><summary>Как читать статистику</summary>
-<p>Индекс равен 100 × K/D с округлением до целого. При 18 убийствах и 15 смертях он равен 120. Если смертей нет, индекс не определён. Эта шкала не отражает ранг Premier или FACEIT.</p>
-<p>Введите SteamID64 или ссылку на профиль. Для преобразования короткой ссылки в SteamID нужен ключ Steam Web API. Приложение читает его из файла <code>%LOCALAPPDATA%\FragForm\steam.key</code> или из переменной окружения <code>STEAM_WEB_API_KEY</code>.</p>
-<p>Импорт CSV остаётся дополнительным вариантом. Укажите число убийств в голову в hs, урон в damage и исход W, L или D. Выберите карту и период. Звёздочкой отмечена дата файла, если в записи нет времени матча. Прочерк означает, что источник не передал данные. Изменение формы показывает разницу индексов за последние пять матчей и предыдущие пять.</p>
+<div class="tables">
+<article id="maps"><div class="row"><h2 data-en="Map pool">По картам</h2><span id="mapCount"></span></div><div id="summary"></div></article>
+<article id="matches"><div class="row"><h2 id="caption"></h2><div id="pages"></div></div><div id="list"></div></article>
+</div>
+<details><summary data-en="How to read the stats">Как читать статистику</summary>
+<p data-en="The index is 100 × K/D rounded to a whole number. For example, 18 kills and 15 deaths give 120. Zero deaths leave the index undefined. The change compares your last five games with the five before them. Premier and FACEIT ratings use separate scales.">Индекс равен 100 × K/D с округлением до целого. При 18 убийствах и 15 смертях он равен 120. Если смертей нет, индекс не определён. Изменение формы сравнивает последние пять игр с предыдущими пятью. У Premier и FACEIT свои рейтинги.</p>
+<p><span data-en="Use your SteamID64 or profile link. For a custom URL, add your Steam Web API key to">Введите SteamID64 или ссылку на профиль. Для короткой ссылки добавьте ключ Steam Web API в</span> <code>%LOCALAPPDATA%\FragForm\steam.key</code> <span data-en="or set">или задайте</span> <code>STEAM_WEB_API_KEY</code>.</p>
+<p data-en="An asterisk marks the file date when the match date is missing. A dash marks unavailable data. Optional CSV imports use hs for headshot kills, damage for total damage and W, L or D for the result.">Звёздочка отмечает дату файла, если дата матча неизвестна. Прочерк означает отсутствие данных. При импорте CSV укажите число убийств в голову в hs, урон в damage и исход W, L или D.</p>
+<a href="example.csv" download data-en="Sample CSV ↓">Образец CSV ↓</a>
 </details>
-<footer>FragForm · Независимый проект. Архив матчей хранится на этом компьютере.</footer>
+<footer data-en="FragForm · Independent project. Match history stays on this computer.">FragForm · Независимый проект. Архив матчей хранится на этом компьютере.</footer>
 </main>
+<dialog id="detail" aria-labelledby="gameTitle"><div class="row"><h2 id="gameTitle"></h2><button id="close" aria-label="Закрыть" autofocus>×</button></div>
+<div id="gameMeta"></div><div id="personal"></div><div id="teams" aria-live="polite"></div></dialog>
 </body></html>

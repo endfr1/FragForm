@@ -37,6 +37,24 @@ def profile():
     sid = read('player.json')
     return sid if isinstance(sid, str) and re.fullmatch('[0-9]{17}', sid) else None
 
+def steam_players(players):
+    if not isinstance(players, list) or len(players)>24:
+        raise ValueError('Invalid roster')
+    result=[]
+    for p in players:
+        if not isinstance(p,dict) or not isinstance(p.get('name'),str) or not 1<=len(p['name'])<=80:
+            raise ValueError('Invalid player')
+        if type(p.get('team')) is not int or p['team'] not in (1,2):
+            raise ValueError('Invalid team')
+        row=dict(name=p['name'],team=p['team'],adr=None,rating=None,ratingLabel=None)
+        for stat in ('kills','assists','deaths','hsPercent'):
+            v=p.get(stat)
+            if v is not None and (type(v) is not int or not 0<=v<=(100 if stat=='hsPercent' else 999)):
+                raise ValueError('Invalid stat')
+            row[stat]=v
+        result.append(row)
+    return result
+
 def import_rows(sid, entries):
     if not re.fullmatch('[0-9]{17}', sid) or not isinstance(entries,list) or len(entries)>2000:
         raise ValueError('Неверный формат истории.')
@@ -44,7 +62,9 @@ def import_rows(sid, entries):
         name = sid+'-steam.json'
         rows = {m['id']:m for m in read(name, [])}
         for row in entries:
-            date,mode,arena,k,a,d,h,x,y = row
+            if not isinstance(row,list) or len(row) not in (9,10):
+                raise ValueError('Invalid scoreboard')
+            date,mode,arena,k,a,d,h,x,y = row[:9]
             when = datetime.strptime(date, '%Y-%m-%d %H:%M:%S').replace(tzinfo=timezone.utc)
             t = int(when.timestamp())
             if not START <= t <= time.time()+300:
@@ -54,7 +74,10 @@ def import_rows(sid, entries):
             if not all(type(n) is int and 0<=n<=999 for n in [k,a,d,x,y]) or (h is not None and (type(h) is not int or not 0<=h<=100)):
                 raise ValueError('Проверьте показатели матча.')
             mid = f'valve-{t}'
+            players=steam_players(row[9]) if len(row)==10 else []
+            players=players or rows.get(mid,{}).get('players',[])
             rows[mid]=dict(id=mid,timestamp=t,date=date[:10],mode=mode,map=arena,kills=k,
+                players=players,
                 deaths=d,assists=a,hs=None,hsPercent=h,rounds=x+y,damage=None,score=f'{x}:{y}',
                 result='W' if x>y else 'L' if x<y else 'D')
         save(name, sorted(rows.values(), key=lambda m:m['timestamp'])[-5000:])
@@ -64,7 +87,7 @@ def external(module, sid):
     name = module.__name__
     file = sid+'-'+name+'.json'
     old = read(file, {})
-    if old and 0<=time.time()-old.get('updated',0)<900:
+    if old and 0<=time.time()-old.get('updated',0)<(120 if name=='faceit' else 900):
         return old
     try:
         feed=module.sync(sid)
@@ -97,5 +120,6 @@ def sync(sid):
                'demos':demos,'faceit':a.result(),'leetify':b.result()}
     for key,feed in feeds.items():
         for m in feed['rows']:
+            m.pop('players',None)
             m['origin']=key
     return dict(id=sid,feeds=feeds)

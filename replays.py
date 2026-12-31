@@ -137,6 +137,28 @@ def _summary(sid, meta, map_name, final, deaths, ranks):
     return row
 
 
+def _scoreboard(finals, ranks):
+    updates={str(r.get('user_steamid')):r for r in ranks}
+    result=[]
+    for p in finals:
+        team=_num(p.get('team_num'))
+        if team not in (2,3) or p.get('is_warmup_period'):
+            continue
+        rounds=_num(p.get('total_rounds_played'))
+        kills,hs,damage=(_num(p.get(k+'_total')) for k in ('kills','headshot_kills','damage'))
+        rank=updates.get(str(p.get('steamid')),{})
+        kind,value=_num(rank.get('rank_type_id')),_num(rank.get('rank_new'))
+        label={7:'Wingman',11:'Premier',12:'Competitive'}.get(kind)
+        if not label or not value or value<1 or (kind!=11 and value>18):
+            value=label=None
+        result.append(dict(name=str(p.get('name') or '—')[:80],team=team,
+            kills=kills,deaths=_num(p.get('deaths_total')),assists=_num(p.get('assists_total')),
+            adr=round(damage/rounds,2) if rounds and damage is not None else None,
+            hsPercent=round(100*hs/kills) if kills and hs is not None else None,
+            rating=value,ratingLabel=label))
+    return result
+
+
 def _parse(path, sid, meta):
     from demoparser2 import DemoParser
     parser = DemoParser(str(path))
@@ -151,16 +173,18 @@ def _parse(path, sid, meta):
     tick = int(match.tick.max())
     props = ["team_num", "team_rounds_total", "total_rounds_played", "is_warmup_period",
              "kills_total", "deaths_total", "assists_total", "headshot_kills_total", "damage_total"]
-    player = parser.parse_ticks(props, ticks=[tick], players=[int(sid)])
-    if player.empty:
-        return None
-    final = player.to_dict("records")[-1]
-    if str(final["steamid"]) != sid:
+    finals = parser.parse_ticks(props, ticks=[tick]).to_dict("records")
+    final = next((p for p in finals if str(p["steamid"]) == sid), None)
+    if final is None:
         return None
     def rows(name):
         return events[name].to_dict("records") if name in events else []
-    return _summary(sid, meta, header.get("map_name") or "Unknown", final,
-                    rows("player_death"), rows("rank_update"))
+    ranks=rows("rank_update")
+    result=_summary(sid, meta, header.get("map_name") or "Unknown", final,
+                    rows("player_death"), ranks)
+    if result:
+        result['players']=_scoreboard(finals,ranks)
+    return result
 
 
 def _worker(out, path, sid, meta):
@@ -208,7 +232,7 @@ def sync(sid):
 
 
 def _sync(sid):
-    cache = home() / "demo-cache-v1" / sid
+    cache = home() / "demo-cache-v2" / sid
     found = {}
     for folder in folders():
         try:

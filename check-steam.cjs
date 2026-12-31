@@ -13,9 +13,35 @@ const assert=require('node:assert/strict');
  await p.goto('https://steamcommunity.com/id/example/gcpd/730?tab=matchhistorypremier');
  await p.addScriptTag({path:'extension/parse.js'});
  const data=await p.evaluate(()=>collect('Premier',0));
- assert.deepEqual(data.entries,[['2025-11-20 20:21:01','Premier','Ancient',13,3,10,46,13,9]]);
+ assert.deepEqual(data.entries,[['2025-11-20 20:21:01','Premier','Ancient',13,3,10,46,13,9,[
+  {name:'Example',team:1,kills:19,assists:7,deaths:2,adr:null,hsPercent:50,rating:null,ratingLabel:null},
+  {name:'Example',team:2,kills:13,assists:3,deaths:10,adr:null,hsPercent:46,rating:null,ratingLabel:null}
+ ]]]);
  console.log('Player identity, scoreboard orientation and stats OK');
  const sample=await p.evaluate(()=>document.querySelector('table').outerHTML);
+ const roster=await p.evaluate(async()=>{
+   const board=document.querySelector('table table');
+   for(const i of [3,1]){
+    const base=board.rows[i];
+    for(let n=0;n<4;n++){
+     const extra=base.cloneNode(true);
+     const a=extra.querySelector('a');
+     a.href='/profiles/76561199000000000';
+     a.textContent=n===0?'76561199000000000':'Player '+n;
+     extra.cells[6].innerText='—';
+     base.after(extra);
+    }
+   }
+   const result=await collect('Competitive',0);
+   board.querySelector('a[href="/id/example"]').remove();
+   return [result.entries[0][9],(await collect('Competitive',0)).entries.length];
+ });
+ assert.equal(roster[0].length,10);
+ assert.deepEqual(roster[0].map(p=>p.team),[1,1,1,1,1,2,2,2,2,2]);
+ assert.equal(roster[0][1].hsPercent,null);
+ assert.doesNotMatch(JSON.stringify(roster[0]),/76561199000000000|\/profiles\/|\/id\//);
+ assert.equal(roster[1],0);
+ console.log('Full rosters, hidden IDs and identity filtering OK');
  async function run(sequence,pages,known='',initial=''){
   return p.evaluate(async ({sample,sequence,pages,known,initial})=>{
    const timer=window.setTimeout;

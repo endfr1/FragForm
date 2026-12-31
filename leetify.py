@@ -28,7 +28,13 @@ def _key():
 
 
 def _get(endpoint, sid, key):
-    req = Request("https://api-public.cs-prod.leetify.com/v3/" + endpoint + "?steam64_id=" + sid,
+    if endpoint=='match':
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{1,100}', sid):
+            raise ValueError('Invalid match ID')
+        path='v2/matches/'+sid
+    else:
+        path='v3/'+endpoint+'?steam64_id='+sid
+    req = Request("https://api-public.cs-prod.leetify.com/" + path,
                   headers={"Authorization": "Bearer " + key, "Accept": "application/json"})
     try:
         with build_opener(_NoRedirect).open(req, timeout=12) as response:
@@ -51,8 +57,29 @@ def _count(value):
         return int(value)
 
 
+def _players(stats):
+    result=[]
+    for p in stats[:24]:
+        if not isinstance(p,dict):
+            continue
+        kills, hs = _count(p.get('total_kills')), _count(p.get('total_hs_kills'))
+        rank=p.get('leetify_rating')
+        adr=p.get('dpr')
+        rounds, damage=_count(p.get('rounds_count')), _count(p.get('total_damage'))
+        if rounds and damage is not None:
+            adr=damage/rounds
+        result.append(dict(name=str(p.get('name') or '—')[:80],team=_count(p.get('initial_team_number')),
+            kills=kills,deaths=_count(p.get('total_deaths')),assists=_count(p.get('total_assists')),
+            hsPercent=round(hs*100/kills) if kills and hs is not None else None,
+            adr=round(adr,2) if type(adr) in (float,int) and 0<=adr<=1000 else None,
+            rating=round(rank*100,2) if type(rank) in (float,int) and -1<=rank<=1 else None,
+            ratingLabel='Leetify'))
+    return result
+
+
 def _row(match, sid, recent):
-    if not isinstance(match, dict) or str(match.get("data_source")).lower() != "matchmaking":
+    if not isinstance(match, dict) or str(match.get("data_source")).lower() not in (
+            "matchmaking","matchmaking_competitive","matchmaking_wingman","matchmaking_premier"):
         return None
     # MatchDetails has no game version. Exclude the CS:GO/CS2 transition day too.
     try:
@@ -92,8 +119,10 @@ def _row(match, sid, recent):
         adr = round(player["dpr"], 2)
     details = recent.get(mid, {})
     rank_type = str(details.get("rank_type")).lower()
-    mode = {"premier": "Premier", "competitive": "Competitive", "wingman": "Wingman"}.get(
-        rank_type, "Matchmaking")
+    mode = {"premier": "Premier", "competitive": "Competitive", "wingman": "Wingman",
+            "7":"Wingman", "11":"Premier", "12":"Competitive"}.get(
+        rank_type, {"matchmaking_competitive":"Competitive","matchmaking_wingman":"Wingman",
+                    "matchmaking_premier":"Premier"}.get(match.get('data_source'),"Matchmaking"))
     rating = _count(details.get("rank")) if mode == "Premier" else None
     return {
         "id": mid, "date": when.date().isoformat(), "timestamp": int(when.timestamp()),
@@ -101,6 +130,7 @@ def _row(match, sid, recent):
         "kills": kills, "deaths": deaths, "hs": _count(player.get("total_hs_kills")),
         "rounds": rounds, "damage": damage, "assists": _count(player.get("total_assists")),
         "adr": adr, "mode": mode, "rating": rating or None,
+        "players": _players(match["stats"]), "score": f"{wins}:{losses}",
         "result": "W" if wins > losses else "L" if wins < losses else "D",
     }
 
@@ -125,4 +155,5 @@ def sync(sid):
             rows[row["id"]] = row
     return {"name": "Leetify", "profile_url": f"https://leetify.com/public/profile/{sid}",
             "rating": _count((profile.get("ranks") or {}).get("premier")) or None,
+            "ranks": profile.get("ranks") or {},
             "rows": sorted(rows.values(), key=lambda row: row["timestamp"])}

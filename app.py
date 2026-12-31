@@ -12,6 +12,8 @@ import os
 import re
 import webbrowser
 import history
+import pairing
+import scoreboard
 import valve
 
 ROOT = Path(__file__).resolve().parent
@@ -110,20 +112,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.valid() and self.path == "/profile":
-            return self.reply(200, {"id": history.profile()})
+            return self.reply(200, {"id": history.profile(), "pair": pairing.identity()})
         if not self.valid() or self.path not in FILES:
             return self.reply(404, {})
         file, mime = FILES[self.path]
         self.reply(200, (ROOT / file).read_bytes(), mime)
 
     def do_POST(self):
-        if not self.valid() or self.path not in ("/steam", "/sync", "/history") or self.headers.get("Content-Type") != "application/json":
+        if not self.valid() or self.path not in ("/steam", "/sync", "/history", "/match") or self.headers.get("Content-Type") != "application/json":
             return self.reply(403, {})
         try:
             length = int(self.headers.get("Content-Length", 0))
             if not 1 <= length <= (500000 if self.path == "/history" else 1024):
                 return self.reply(413, {})
             body = json.loads(self.rfile.read(length))
+            if self.path == "/match":
+                if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                    return self.reply(403, {})
+                try:
+                    return self.reply(200, scoreboard.detail(history.profile(), body))
+                except (KeyError, AttributeError, TypeError, ValueError, OSError):
+                    return self.reply(400, {"error": "Match unavailable"})
             account = body["profile"]
             if self.path == "/sync":
                 sid = resolve(account)
