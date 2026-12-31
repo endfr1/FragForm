@@ -122,4 +122,11 @@ def sync(sid):
         for m in feed['rows']:
             m.pop('players',None)
             m['origin']=key
-    return dict(id=sid,feeds=feeds)
+    result=dict(id=sid,feeds=feeds)
+    # Optional personal note. Never query CSStats or treat a past peak as current.
+    note=read(sid+'-premier-note.json', {})
+    if (isinstance(note,dict) and type(note.get('best')) is int and 0<note['best']<=99999
+            and type(note.get('season')) is int and 0<note['season']<=99
+            and isinstance(note.get('asOf'),str) and re.fullmatch(r'20\d\d-\d\d-\d\d',note['asOf'])):
+        result['premierNote']={k:note[k] for k in ('best','season','asOf')}
+    return result

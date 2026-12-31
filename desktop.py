@@ -56,7 +56,7 @@ def main():
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         window = tk.Tk()
-        window.title("FragForm 2.2.0")
+        window.title("FragForm 2.2.1")
         window.iconbitmap(str(ROOT / "FragForm.ico"))
         window.configure(bg=BG, padx=24, pady=20)
         window.resizable(False, False)

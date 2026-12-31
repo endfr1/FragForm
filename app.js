@@ -287,6 +287,8 @@ function provider(key,keep=false){
    if(leet.ranks)indicators.push([tr('Ранг Wingman','Wingman rank'),number(leet.ranks.wingman||null)]);
  }
  if(!premier&&(dm.rating||(!leet.ranks&&!leet.profile_url)))indicators.push([tr('Premier · последняя демо','Premier · latest demo'),number(dm.rating)]);
+ const note=active.premierNote;
+ if(note)indicators.push([tr('Пик Premier','Premier peak')+' · S'+note.season+' · CSStats · '+note.asOf,number(note.best)]);
  for(const [title,value] of indicators){
    const part=node('span',title+' ');part.append(node('b',value));ranks.append(part)
  }
